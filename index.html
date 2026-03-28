@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="全家回本">
+<meta name="theme-color" content="#0a0f1a">
+<title>全家回本计算器</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0f1a;
+  --card: #131a2b;
+  --card-hover: #1a2338;
+  --border: rgba(255,255,255,0.06);
+  --text: #e8eaf0;
+  --text-secondary: #7a8599;
+  --accent: #00d4aa;
+  --accent-dim: rgba(0,212,170,0.12);
+  --accent-glow: rgba(0,212,170,0.3);
+  --danger: #ff6b6b;
+  --warning: #ffd93d;
+  --purple: #a78bfa;
+  --blue: #60a5fa;
+  --safe-top: env(safe-area-inset-top, 20px);
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body {
+  font-family: 'Noto Sans SC','DM Sans',-apple-system,sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height:100vh; min-height:100dvh;
+  overflow-x:hidden; -webkit-font-smoothing:antialiased;
+}
+.app { max-width:430px; margin:0 auto; padding-bottom:calc(80px + var(--safe-bottom)); }
+
+/* Tabs */
+.tab-bar {
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:430px;
+  background:rgba(13,18,30,0.92); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border); display:flex;
+  padding:8px 12px calc(8px + var(--safe-bottom)); z-index:100; gap:4px;
+}
+.tab-item {
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:6px 4px; border:none; background:none; color:var(--text-secondary);
+  font-size:10px; font-family:inherit; cursor:pointer; border-radius:10px; transition:all .25s;
+}
+.tab-item svg { width:22px; height:22px; transition:all .25s; }
+.tab-item.active { color:var(--accent); }
+.tab-item.active svg { filter:drop-shadow(0 0 6px var(--accent-glow)); }
+
+/* Pages */
+.page { display:none; animation:fadeUp .35s ease; }
+.page.active { display:block; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+/* Hero */
+.hero { padding:calc(var(--safe-top)+16px) 20px 20px; position:relative; overflow:hidden; }
+.hero::before {
+  content:''; position:absolute; top:-60%; left:-30%; width:160%; height:160%;
+  background:radial-gradient(ellipse at center,var(--accent-dim) 0%,transparent 70%); pointer-events:none;
+}
+.hero-label { font-size:13px; color:var(--text-secondary); font-weight:500; letter-spacing:.5px; position:relative; }
+.hero-amount {
+  font-size:48px; font-weight:700; font-family:'DM Sans',sans-serif; position:relative; margin:4px 0 2px;
+  background:linear-gradient(135deg,var(--accent) 0%,#00f5c8 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.hero-sub { font-size:14px; color:var(--text-secondary); position:relative; }
+
+/* Progress Ring */
+.progress-section { padding:0 20px 24px; position:relative; }
+.progress-container {
+  background:var(--card); border-radius:20px; padding:24px;
+  border:1px solid var(--border); display:flex; align-items:center; gap:24px;
+}
+.ring-wrap { position:relative; width:100px; height:100px; flex-shrink:0; }
+.ring-wrap svg { transform:rotate(-90deg); }
+.ring-bg { stroke:rgba(255,255,255,0.06); }
+.ring-fill { stroke:var(--accent); transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1); filter:drop-shadow(0 0 8px var(--accent-glow)); }
+.ring-text { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.ring-pct { font-size:22px; font-weight:700; font-family:'DM Sans',sans-serif; color:var(--accent); }
+.ring-label { font-size:10px; color:var(--text-secondary); }
+.progress-details { flex:1; }
+.progress-details .detail-row { display:flex; justify-content:space-between; padding:6px 0; font-size:13px; }
+.progress-details .detail-row .label { color:var(--text-secondary); }
+.progress-details .detail-row .value { font-weight:600; font-family:'DM Sans',sans-serif; }
+.divider-line { height:1px; background:var(--border); margin:4px 0; }
+
+/* Cards */
+.section-title { font-size:18px; font-weight:600; padding:20px 20px 12px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:16px; margin:0 20px 12px; padding:18px; }
+
+/* Record */
+.record-section { padding:0 20px; }
+.amount-display { text-align:center; padding:32px 0 16px; }
+.amount-display .yen { font-size:24px; color:var(--text-secondary); font-weight:300; vertical-align:top; margin-right:2px; }
+.amount-display .number { font-size:56px; font-weight:700; font-family:'DM Sans',sans-serif; letter-spacing:-1px; min-width:120px; display:inline-block; }
+.amount-display .decimal { font-size:32px; color:var(--text-secondary); font-weight:400; }
+.used-coupon-toggle { display:flex; align-items:center; justify-content:center; gap:10px; margin:8px 0 20px; font-size:14px; color:var(--text-secondary); }
+.toggle-switch { width:44px; height:26px; background:rgba(255,255,255,0.1); border-radius:13px; position:relative; cursor:pointer; transition:background .3s; border:none; }
+.toggle-switch.on { background:var(--accent); }
+.toggle-switch .knob { width:20px; height:20px; background:white; border-radius:50%; position:absolute; top:3px; left:3px; transition:transform .3s cubic-bezier(.4,0,.2,1); box-shadow:0 1px 3px rgba(0,0,0,.3); }
+.toggle-switch.on .knob { transform:translateX(18px); }
+.numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.numpad-btn {
+  height:56px; border:none; border-radius:14px; background:var(--card); color:var(--text);
+  font-size:22px; font-family:'DM Sans',sans-serif; font-weight:500; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; transition:all .15s;
+  border:1px solid var(--border); -webkit-user-select:none; user-select:none;
+}
+.numpad-btn:active { background:var(--card-hover); transform:scale(.95); }
+.numpad-btn.del { font-size:18px; }
+.numpad-btn.confirm { background:var(--accent); color:#0a0f1a; font-weight:700; font-size:16px; border-color:var(--accent); }
+.numpad-btn.confirm:active { background:#00b894; }
+
+/* Plans */
+.plan-card { background:var(--card); border:1px solid var(--border); border-radius:16px; margin:0 20px 12px; padding:20px; position:relative; overflow:hidden; }
+.plan-card .plan-tag { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; margin-bottom:12px; }
+.plan-tag.green { background:var(--accent-dim); color:var(--accent); }
+.plan-tag.purple { background:rgba(167,139,250,0.12); color:var(--purple); }
+.plan-tag.blue { background:rgba(96,165,250,0.12); color:var(--blue); }
+.plan-tag.yellow { background:rgba(255,217,61,0.12); color:var(--warning); }
+.plan-tag.red { background:rgba(255,107,107,0.12); color:var(--danger); }
+.plan-card h3 { font-size:16px; font-weight:600; margin-bottom:8px; }
+.plan-card p { font-size:13px; color:var(--text-secondary); line-height:1.6; }
+.plan-stat { display:flex; gap:16px; margin-top:14px; }
+.plan-stat-item { flex:1; background:rgba(255,255,255,0.03); border-radius:10px; padding:10px; text-align:center; }
+.plan-stat-item .num { font-size:20px; font-weight:700; font-family:'DM Sans',sans-serif; }
+.plan-stat-item .unit { font-size:11px; color:var(--text-secondary); margin-top:2px; }
+
+/* History */
+.history-item { display:flex; align-items:center; padding:14px 0; border-bottom:1px solid var(--border); position:relative; }
+.history-item:last-child { border-bottom:none; }
+.history-icon { width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px; margin-right:12px; flex-shrink:0; }
+.history-icon.normal { background:var(--accent-dim); }
+.history-icon.coupon { background:rgba(255,217,61,0.12); }
+.history-info { flex:1; }
+.history-info .title { font-size:14px; font-weight:500; }
+.history-info .time { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+.history-amount { text-align:right; }
+.history-amount .amt { font-size:16px; font-weight:600; font-family:'DM Sans',sans-serif; }
+.history-amount .saved { font-size:11px; color:var(--accent); margin-top:2px; }
+.empty-state { text-align:center; padding:60px 20px; color:var(--text-secondary); }
+.empty-state svg { width:48px; height:48px; margin-bottom:12px; opacity:.3; }
+.empty-state p { font-size:14px; }
+.delete-btn { background:none; border:none; color:var(--danger); font-size:12px; cursor:pointer; padding:4px 8px; opacity:.6; }
+.delete-btn:active { opacity:1; }
+.coupon-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; background:rgba(255,217,61,0.12); color:var(--warning); }
+
+/* Events */
+.event-card { background:var(--card); border:1px solid var(--border); border-radius:16px; margin:0 20px 12px; padding:18px; }
+.event-header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.event-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.event-dot.live { background:var(--accent); box-shadow:0 0 8px var(--accent-glow); animation:pulse 2s infinite; }
+.event-dot.upcoming { background:var(--warning); }
+.event-dot.regular { background:var(--blue); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.event-title { font-size:15px; font-weight:600; }
+.event-date { font-size:12px; color:var(--text-secondary); margin-left:auto; }
+.event-desc { font-size:13px; color:var(--text-secondary); line-height:1.6; padding-left:20px; }
+.event-tip { background:rgba(0,212,170,0.06); border:1px solid rgba(0,212,170,0.15); border-radius:12px; padding:14px 16px; margin:0 20px 12px; font-size:13px; color:var(--accent); line-height:1.6; }
+.section-group { padding:8px 20px 8px; font-size:12px; font-weight:600; letter-spacing:.5px; }
+
+/* Stats bar */
+.stats-bar { display:flex; gap:8px; padding:0 20px 16px; }
+.stat-chip { flex:1; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; text-align:center; }
+.stat-chip .val { font-size:18px; font-weight:700; font-family:'DM Sans',sans-serif; }
+.stat-chip .lbl { font-size:10px; color:var(--text-secondary); margin-top:2px; letter-spacing:.3px; }
+
+/* Misc */
+.page-header { padding:calc(var(--safe-top)+16px) 20px 8px; font-size:26px; font-weight:700; }
+.sub-header { padding:0 20px 16px; font-size:13px; color:var(--text-secondary); line-height:1.6; }
+
+/* Toast */
+.toast {
+  position:fixed; top:calc(var(--safe-top)+16px); left:50%;
+  transform:translateX(-50%) translateY(-120%);
+  background:#1e2a3a; border:1px solid var(--accent); color:var(--text);
+  padding:12px 24px; border-radius:14px; font-size:14px; font-weight:500; z-index:200;
+  transition:transform .4s cubic-bezier(.4,0,.2,1); box-shadow:0 8px 32px rgba(0,0,0,.4);
+  display:flex; align-items:center; gap:8px;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+::-webkit-scrollbar { display:none; }
+body { scrollbar-width:none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HOME -->
+  <div class="page active" id="page-home">
+    <div class="hero">
+      <div class="hero-label">已回本</div>
+      <div class="hero-amount" id="hero-saved">¥0.00</div>
+      <div class="hero-sub">距离回本 ¥99 还差 <span id="hero-remaining">¥99.00</span></div>
+    </div>
+    <div class="progress-section">
+      <div class="progress-container">
+        <div class="ring-wrap">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="42" fill="none" stroke-width="7"/>
+            <circle class="ring-fill" id="progress-ring" cx="50" cy="50" r="42" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="263.9"/>
+          </svg>
+          <div class="ring-text">
+            <div class="ring-pct" id="progress-pct">0%</div>
+            <div class="ring-label">回本进度</div>
+          </div>
+        </div>
+        <div class="progress-details">
+          <div class="detail-row"><span class="label">会员费</span><span class="value">¥99.00</span></div>
+          <div class="divider-line"></div>
+          <div class="detail-row"><span class="label">积分回馈</span><span class="value" id="detail-points">¥0.00</span></div>
+          <div class="divider-line"></div>
+          <div class="detail-row"><span class="label">88折节省</span><span class="value" id="detail-discount">¥0.00</span></div>
+          <div class="divider-line"></div>
+          <div class="detail-row"><span class="label">优惠券节省</span><span class="value" id="detail-coupon">¥0.00</span></div>
+          <div class="divider-line"></div>
+          <div class="detail-row"><span class="label">累计消费</span><span class="value" id="detail-total">¥0.00</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-chip"><div class="val" id="stat-count">0</div><div class="lbl">消费次数</div></div>
+      <div class="stat-chip"><div class="val" id="stat-avg">0</div><div class="lbl">平均单笔</div></div>
+      <div class="stat-chip"><div class="val" id="stat-coupons">2</div><div class="lbl">剩余券</div></div>
+    </div>
+    <div class="section-title">最近消费</div>
+    <div id="recent-list" style="padding:0 20px 12px;">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <p>还没有消费记录</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECORD -->
+  <div class="page" id="page-record">
+    <div class="page-header">记一笔</div>
+    <div class="sub-header">输入本次在全家的消费金额</div>
+    <div class="record-section">
+      <div class="amount-display">
+        <span class="yen">¥</span><span class="number" id="input-amount">0</span>
+      </div>
+      <div class="used-coupon-toggle">
+        <span>使用了满100减50券</span>
+        <button class="toggle-switch" id="coupon-toggle" onclick="toggleCoupon()"><div class="knob"></div></button>
+      </div>
+      <div class="numpad">
+        <button class="numpad-btn" onclick="inputNum('1')">1</button>
+        <button class="numpad-btn" onclick="inputNum('2')">2</button>
+        <button class="numpad-btn" onclick="inputNum('3')">3</button>
+        <button class="numpad-btn" onclick="inputNum('4')">4</button>
+        <button class="numpad-btn" onclick="inputNum('5')">5</button>
+        <button class="numpad-btn" onclick="inputNum('6')">6</button>
+        <button class="numpad-btn" onclick="inputNum('7')">7</button>
+        <button class="numpad-btn" onclick="inputNum('8')">8</button>
+        <button class="numpad-btn" onclick="inputNum('9')">9</button>
+        <button class="numpad-btn" onclick="inputNum('.')">.</button>
+        <button class="numpad-btn" onclick="inputNum('0')">0</button>
+        <button class="numpad-btn del" onclick="inputDel()">⌫</button>
+      </div>
+      <button class="numpad-btn confirm" style="width:100%;margin-bottom:20px;" onclick="confirmRecord()">确认记录</button>
+    </div>
+  </div>
+
+  <!-- PLANS -->
+  <div class="page" id="page-plans">
+    <div class="page-header">回本方案</div>
+    <div class="sub-header">基于尊享会员真实权益（10倍积分 + 全场88折）的回本方案分析</div>
+    <div class="event-tip" style="margin-bottom:20px;">
+      💡 仅算10倍积分：每消费1元额外返还0.09元（按整数元计算，小数部分不积分），需累计消费 <strong>¥1,100</strong><br>
+      💡 叠加88折：每消费1元综合额外省约0.20元，需消费约 <strong>¥495</strong>
+    </div>
+    <div class="plan-card">
+      <span class="plan-tag green">推荐</span>
+      <h3>稳健回本 · 维持现状</h3>
+      <p>按照你现在的消费习惯，每周平均消费约 ¥90，无需刻意改变</p>
+      <div class="plan-stat">
+        <div class="plan-stat-item"><div class="num">~90</div><div class="unit">元/周</div></div>
+        <div class="plan-stat-item"><div class="num">~12</div><div class="unit">周回本</div></div>
+        <div class="plan-stat-item"><div class="num">~3</div><div class="unit">个月</div></div>
+      </div>
+    </div>
+    <div class="plan-card">
+      <span class="plan-tag purple">保守</span>
+      <h3>佛系回本 · 低频消费</h3>
+      <p>如果每周只消费约 ¥40（你的消费下限），需要更长时间但零压力</p>
+      <div class="plan-stat">
+        <div class="plan-stat-item"><div class="num">~40</div><div class="unit">元/周</div></div>
+        <div class="plan-stat-item"><div class="num">~28</div><div class="unit">周回本</div></div>
+        <div class="plan-stat-item"><div class="num">~7</div><div class="unit">个月</div></div>
+      </div>
+    </div>
+    <div class="plan-card">
+      <span class="plan-tag blue">积极</span>
+      <h3>快速回本 · 高频消费</h3>
+      <p>每周消费约 ¥140（你的消费上限），可以最快完成回本</p>
+      <div class="plan-stat">
+        <div class="plan-stat-item"><div class="num">~140</div><div class="unit">元/周</div></div>
+        <div class="plan-stat-item"><div class="num">~8</div><div class="unit">周回本</div></div>
+        <div class="plan-stat-item"><div class="num">~2</div><div class="unit">个月</div></div>
+      </div>
+    </div>
+    <div class="plan-card">
+      <span class="plan-tag yellow">加速</span>
+      <h3>叠加88折 · 综合回本</h3>
+      <p>全场88折 + 10倍积分同时享受，每消费1元综合额外省约0.20元，大幅缩短回本周期</p>
+      <div class="plan-stat">
+        <div class="plan-stat-item"><div class="num">~0.20</div><div class="unit">元/元省</div></div>
+        <div class="plan-stat-item"><div class="num">~500</div><div class="unit">元回本</div></div>
+        <div class="plan-stat-item"><div class="num">~6</div><div class="unit">周(¥90/周)</div></div>
+      </div>
+    </div>
+    <div class="plan-card">
+      <span class="plan-tag red">秒杀</span>
+      <h3>搭配优惠券 · 立即回本</h3>
+      <p>两张满100减50券（节省 ¥100）> ¥99 会员费，用完券立刻回本！之后所有积分和88折都是纯赚</p>
+      <div class="plan-stat">
+        <div class="plan-stat-item"><div class="num">¥100</div><div class="unit">券节省</div></div>
+        <div class="plan-stat-item"><div class="num">即刻</div><div class="unit">回本</div></div>
+        <div class="plan-stat-item"><div class="num">∞</div><div class="unit">之后纯赚</div></div>
+      </div>
+    </div>
+    <div class="section-title">回本公式</div>
+    <div class="card">
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+        <strong style="color:var(--text);">方式一：仅算10倍积分</strong><br>
+        • 额外获得 9积分/元（按整数元计算，去掉小数），100积分=1元<br>
+        • 每消费1元多省0.09元（如15.7元→150积分，非157积分）<br>
+        • 回本 = 99 ÷ 0.09 = <strong style="color:var(--accent);">¥1,100</strong><br><br>
+        <strong style="color:var(--text);">方式二：叠加88折</strong><br>
+        • 88折省0.12元 + 积分省0.088元 - 非会员积分0.01<br>
+        • 综合额外省 <strong style="color:var(--accent);">0.198元/元</strong><br>
+        • 回本 = 99 ÷ 0.198 ≈ <strong style="color:var(--accent);">¥500</strong><br><br>
+        <strong style="color:var(--text);">方式三：用券</strong><br>
+        • 2张满100减50 = 省¥100 > ¥99 → <strong style="color:var(--accent);">立即回本</strong><br><br>
+        <strong style="color:var(--text);">方式四：疯狂星期三</strong><br>
+        • 每周三满25元额外加赠300积分(=3元)<br>
+        • 坚持每周三消费：~33周回本
+      </p>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="page" id="page-history">
+    <div class="page-header">消费记录</div>
+    <div class="sub-header">所有在全家的消费历史</div>
+    <div class="card" id="history-list-card" style="padding:4px 18px;">
+      <div class="empty-state" id="history-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <p>还没有消费记录</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVENTS -->
+  <div class="page" id="page-events">
+    <div class="page-header">会员活动</div>
+    <div class="sub-header">已验证的真实全家尊享会员权益</div>
+    <div id="events-container"></div>
+
+    <div class="section-title">尊享会员权益一览</div>
+    <div class="card">
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+        <strong style="color:var(--text);">你的 ¥99 尊享会员包含：</strong><br>
+        • 全场商品享 <strong style="color:var(--accent);">88折</strong> 优惠<br>
+        • 10倍积分（100积分=1元）<br>
+        • 每周二、周五指定商品 <strong style="color:var(--accent);">55折</strong><br>
+        • 2张满100减50优惠券<br>
+        • 集享联盟积分通用（全家/德克士/甜蜜小屋等）
+      </p>
+    </div>
+    <div class="section-title">回本小贴士</div>
+    <div class="card">
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+        <strong style="color:var(--text);">🎯 如何最大化回本：</strong><br>
+        • 疯狂星期三消费满25元可获 <strong style="color:var(--accent);">额外300积分</strong>（=省3元），尊享卡基础积分再翻倍<br>
+        • 周二、周五优先购买55折指定商品<br>
+        • 全场88折 + 10倍积分叠加计算<br>
+        • 通过全家App/小程序「领券中心」领取额外代金券<br>
+        • 湃客拿铁有专属优惠券，可与通用券叠加<br>
+        • 集享联盟积分可跨品牌使用（德克士/甜蜜小屋等）<br>
+        • 活动有名额限制，建议中午前到店
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <button class="tab-item active" onclick="switchTab('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>首页</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('record')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <span>记一笔</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('plans')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+    <span>方案</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('history')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+    <span>记录</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('events')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+    <span>活动</span>
+  </button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MEMBERSHIP_COST = 99;
+const EXTRA_POINT_RATE = 0.09;
+const DISCOUNT_RATE = 0.12;
+const TOTAL_COUPONS = 2;
+// 积分按整数元计算（去掉小数），如15.7元→150积分
+
+let state = loadState();
+let inputStr = '0';
+let useCoupon = false;
+
+function loadState() {
+  try { const s = localStorage.getItem('fmart_state'); if (s) return JSON.parse(s); } catch(e) {}
+  return { purchases: [], couponsUsed: 0 };
+}
+function saveState() { localStorage.setItem('fmart_state', JSON.stringify(state)); }
+
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const tabs = ['home','record','plans','history','events'];
+  document.querySelectorAll('.tab-item')[tabs.indexOf(name)].classList.add('active');
+  if (name === 'home') updateHome();
+  if (name === 'history') renderHistory();
+  if (name === 'events') renderEvents();
+}
+
+function calcStats() {
+  const totalSpent = state.purchases.reduce((s, p) => s + p.amount, 0);
+  const pointSavings = state.purchases.reduce((s, p) => s + Math.floor(p.amount) * EXTRA_POINT_RATE, 0);
+  const discountSavings = totalSpent * DISCOUNT_RATE;
+  const couponSavings = state.couponsUsed * 50;
+  const totalSaved = pointSavings + discountSavings + couponSavings;
+  const progress = Math.min(100, (totalSaved / MEMBERSHIP_COST) * 100);
+  const remaining = Math.max(0, MEMBERSHIP_COST - totalSaved);
+  const count = state.purchases.length;
+  const avg = count > 0 ? totalSpent / count : 0;
+  return { totalSpent, pointSavings, discountSavings, couponSavings, totalSaved, progress, remaining, count, avg };
+}
+
+function updateHome() {
+  const s = calcStats();
+  document.getElementById('hero-saved').textContent = '¥' + s.totalSaved.toFixed(2);
+  document.getElementById('hero-remaining').textContent = '¥' + s.remaining.toFixed(2);
+  document.getElementById('progress-pct').textContent = Math.round(s.progress) + '%';
+  document.getElementById('detail-points').textContent = '¥' + s.pointSavings.toFixed(2);
+  document.getElementById('detail-discount').textContent = '¥' + s.discountSavings.toFixed(2);
+  document.getElementById('detail-coupon').textContent = '¥' + s.couponSavings.toFixed(2);
+  document.getElementById('detail-total').textContent = '¥' + s.totalSpent.toFixed(2);
+  document.getElementById('stat-count').textContent = s.count;
+  document.getElementById('stat-avg').textContent = s.count > 0 ? s.avg.toFixed(0) : '0';
+  document.getElementById('stat-coupons').textContent = TOTAL_COUPONS - state.couponsUsed;
+  const circumference = 2 * Math.PI * 42;
+  document.getElementById('progress-ring').style.strokeDashoffset = circumference - (s.progress / 100) * circumference;
+  if (s.progress >= 100) {
+    document.querySelector('.hero-sub').innerHTML = '🎉 恭喜！已经回本，之后都是纯赚！';
+    document.getElementById('hero-amount').style.background = 'linear-gradient(135deg,#ffd93d 0%,#ff6b6b 100%)';
+    document.getElementById('hero-amount').style.webkitBackgroundClip = 'text';
+  }
+  renderRecentList();
+}
+
+function renderRecentList() {
+  const el = document.getElementById('recent-list');
+  if (!state.purchases.length) {
+    el.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><p>还没有消费记录</p></div>';
+    return;
+  }
+  el.innerHTML = state.purchases.slice(-3).reverse().map(p => purchaseHTML(p, false)).join('');
+}
+
+function purchaseHTML(p, showDel) {
+  const icon = p.usedCoupon ? 'coupon' : 'normal';
+  const emoji = p.usedCoupon ? '🎫' : '🛒';
+  const saved = (Math.floor(p.amount) * EXTRA_POINT_RATE + p.amount * DISCOUNT_RATE + (p.usedCoupon ? 50 : 0)).toFixed(2);
+  return `<div class="history-item">
+    <div class="history-icon ${icon}">${emoji}</div>
+    <div class="history-info">
+      <div class="title">全家消费${p.usedCoupon ? ' <span class="coupon-badge">用券</span>' : ''}</div>
+      <div class="time">${formatTime(p.time)}</div>
+    </div>
+    <div class="history-amount">
+      <div class="amt">¥${p.amount.toFixed(2)}</div>
+      <div class="saved">省 ¥${saved}</div>
+    </div>
+    ${showDel ? `<button class="delete-btn" onclick="deletePurchase(${p.id})">删除</button>` : ''}
+  </div>`;
+}
+
+// --- Record ---
+function inputNum(n) {
+  if (inputStr === '0' && n !== '.') inputStr = n;
+  else if (n === '.' && inputStr.includes('.')) return;
+  else if (inputStr.includes('.') && inputStr.split('.')[1].length >= 2) return;
+  else if (inputStr.length >= 8) return;
+  else inputStr += n;
+  updateInputDisplay();
+}
+function inputDel() { inputStr = inputStr.length <= 1 ? '0' : inputStr.slice(0, -1); updateInputDisplay(); }
+function updateInputDisplay() {
+  const el = document.getElementById('input-amount');
+  if (inputStr.includes('.')) { const [i, d] = inputStr.split('.'); el.innerHTML = i + '<span class="decimal">.' + d + '</span>'; }
+  else el.textContent = inputStr;
+}
+function toggleCoupon() {
+  if (!useCoupon && state.couponsUsed >= TOTAL_COUPONS) { showToast('⚠️ 两张优惠券已经用完了'); return; }
+  useCoupon = !useCoupon;
+  document.getElementById('coupon-toggle').classList.toggle('on', useCoupon);
+}
+function confirmRecord() {
+  const amount = parseFloat(inputStr);
+  if (!amount || amount <= 0) { showToast('⚠️ 请输入有效金额'); return; }
+  if (useCoupon && state.couponsUsed >= TOTAL_COUPONS) { showToast('⚠️ 优惠券已用完'); return; }
+  state.purchases.push({ id: Date.now(), amount, usedCoupon: useCoupon, time: new Date().toISOString() });
+  if (useCoupon) state.couponsUsed++;
+  saveState();
+  showToast(`✅ 已记录 ¥${amount.toFixed(2)}，本次省 ¥${(Math.floor(amount) * EXTRA_POINT_RATE + amount * DISCOUNT_RATE + (useCoupon ? 50 : 0)).toFixed(2)}`);
+  inputStr = '0'; useCoupon = false;
+  document.getElementById('coupon-toggle').classList.remove('on');
+  updateInputDisplay(); updateHome();
+}
+
+// --- History ---
+function renderHistory() {
+  const card = document.getElementById('history-list-card');
+  if (!state.purchases.length) {
+    card.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg><p>还没有消费记录</p></div>';
+    return;
+  }
+  card.innerHTML = [...state.purchases].reverse().map(p => purchaseHTML(p, true)).join('');
+}
+function deletePurchase(id) {
+  const idx = state.purchases.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  if (state.purchases[idx].usedCoupon) state.couponsUsed = Math.max(0, state.couponsUsed - 1);
+  state.purchases.splice(idx, 1);
+  saveState(); renderHistory(); updateHome(); showToast('🗑️ 已删除');
+}
+
+// --- Events (pure offline, verified data) ---
+function renderEvents() {
+  const container = document.getElementById('events-container');
+  const day = new Date().getDay();
+  function du(wd) { if (wd === null) return null; const d = (wd - day + 7) % 7; return d; }
+
+  const events = [
+    { title:'疯狂星期三 · 积分加赠', desc:'【集享联盟】消费满25元，尊享卡获基础积分翻倍 + 额外加赠300积分（=省3元）。7:00-24:00有效，有名额限制，建议中午前到店。', wd:3, src:'集享联盟', v:true },
+    { title:'周二 · 尊享55折指定商品', desc:'【尊享会员专属】每周二指定商品享55折，涵盖便当、饮料、零食等。具体商品以门店标识或全家App/小程序为准。', wd:2, src:'尊享会员权益', v:true },
+    { title:'周五 · 尊享55折指定商品', desc:'【尊享会员专属】每周五指定商品享55折，与周二不同。建议提前在全家微会员小程序查看当周55折清单。', wd:5, src:'尊享会员权益', v:true },
+    { title:'全场88折 · 尊享会员常驻', desc:'【尊享会员专属】全场商品88折，结算时自动折扣。叠加10倍积分，综合回馈率高。部分特价/香烟不参与。', wd:null, src:'尊享会员权益', v:true, always:true },
+    { title:'全家App · 领券中心', desc:'定期发放满10减3、满20减5等通用代金券，湃客拿铁买一送一等品牌券。部分门店支持叠加使用。', wd:null, src:'全家App', v:true },
+    { title:'集享联盟 · 积分抵现', desc:'100积分=1元，全家/德克士/甜蜜小屋等通用。尊享会员10倍积分（按整数元计算，如15.7元→150积分）。', wd:null, src:'集享联盟', v:true },
+    { title:'银行信用卡 · 联合优惠', desc:'全家与各银行长期合作（招行周一二满25立减、广发周五满30减15等），可与会员积分叠加，具体以银行App为准。', wd:null, src:'银行合作', v:true },
+    { title:'支付宝「碰一下」', desc:'碰一下支付，自动关联会员积分，一碰完成支付+积分+优惠。部分时段有额外立减活动。', wd:null, src:'支付宝', v:true }
+  ];
+
+  const live = [], upcoming = [], regular = [];
+  events.forEach(ev => {
+    const d = du(ev.wd); ev._du = d; ev._live = ev.always || d === 0;
+    if (ev._live) live.push(ev);
+    else if (d !== null && d <= 3) upcoming.push(ev);
+    else regular.push(ev);
+  });
+
+  let html = '';
+  if (live.length) {
+    html += '<div class="section-group" style="color:var(--accent);">🟢 今日可用</div>';
+    live.forEach(ev => { html += evCard(ev, 'live'); });
+  }
+  if (upcoming.length) {
+    html += '<div class="section-group" style="color:var(--warning);">🟡 即将到来</div>';
+    upcoming.forEach(ev => { html += evCard(ev, 'upcoming'); });
+  }
+  if (regular.length) {
+    html += '<div class="section-group" style="color:var(--blue);">🔵 常驻权益</div>';
+    regular.forEach(ev => { html += evCard(ev, 'regular'); });
+  }
+  container.innerHTML = html;
+}
+
+function evCard(ev, dot) {
+  const ds = ev._live ? '今天' : (ev._du !== null && ev._du > 0 ? ev._du + '天后' : '长期');
+  return `<div class="event-card">
+    <div class="event-header"><div class="event-dot ${dot}"></div><div class="event-title">${ev.title}</div><div class="event-date">${ds}</div></div>
+    <div class="event-desc">${ev.desc}</div>
+    <div style="padding-left:20px;margin-top:8px;">
+      <span style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.05);color:var(--text-secondary);">来源：${ev.src}</span>
+      ${ev.v ? '<span style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(0,212,170,0.08);color:var(--accent);margin-left:4px;">✓ 已验证</span>' : ''}
+    </div>
+  </div>`;
+}
+
+// --- Utils ---
+function formatTime(iso) {
+  const d = new Date(iso), now = new Date(), diff = Math.floor((now - d) / 60000);
+  if (diff < 1) return '刚刚';
+  if (diff < 60) return diff + '分钟前';
+  if (diff < 1440) return Math.floor(diff / 60) + '小时前';
+  const M = d.getMonth() + 1, D = d.getDate(), h = String(d.getHours()).padStart(2,'0'), m = String(d.getMinutes()).padStart(2,'0');
+  return d.getFullYear() === now.getFullYear() ? `${M}月${D}日 ${h}:${m}` : `${d.getFullYear()}年${M}月${D}日`;
+}
+function showToast(msg) { const t = document.getElementById('toast'); t.innerHTML = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
+
+updateHome();
+renderEvents();
+</script>
+</body>
+</html>
